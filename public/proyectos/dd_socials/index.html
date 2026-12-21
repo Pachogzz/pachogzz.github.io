@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stream Banner - Don Demoledor (OBS Optimized)</title>
+
+  <!-- Tipografía Rockera/Gótica (Pirata One & UnifrakturMaguntia) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=UnifrakturMaguntia&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome para los logos vectoriales -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <style>
+    :root {
+      --stroke-color: #e60000;
+      --glow-primary: rgba(230, 0, 0, 0.65);
+      --glow-secondary: rgba(200, 0, 0, 0.45);
+      --glow-ambient: rgba(180, 0, 0, 0.25);
+      --banner-scale: 1;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: transparent;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Estilo de la tipografía rockera/gótica */
+    .font-rock-gothic {
+      font-family: 'Pirata One', 'UnifrakturMaguntia', cursive, serif;
+    }
+
+    /* GPU-Accelerated Rock Text: Mismo aspecto visual exacto pero optimizado para 60fps en OBS */
+    .rock-text-subtle {
+      color: #ffffff;
+      -webkit-text-stroke: 4px var(--stroke-color);
+      paint-order: stroke fill;
+      text-shadow:
+        -1px -1px 0 var(--stroke-color),
+         1px -1px 0 var(--stroke-color),
+        -1px  1px 0 var(--stroke-color),
+         1px  1px 0 var(--stroke-color),
+         0px 2px 10px var(--glow-primary),
+         0px 4px 20px var(--glow-secondary),
+         0px 0px 30px var(--glow-ambient);
+      letter-spacing: 2px;
+      transform: translateZ(0);
+    }
+
+    /* Sombra para los iconos optimizada en capa GPU */
+    .icon-glow-subtle {
+      filter: drop-shadow(0px 0px 2px var(--stroke-color))
+              drop-shadow(0px 2px 10px var(--glow-primary));
+      transform: translateZ(0);
+    }
+
+    /* Contenedor escalable del banner */
+    #bannerScaleWrapper {
+      transform: scale(var(--banner-scale)) translateZ(0);
+      transform-origin: center center;
+      transition: transform 0.2s ease-out;
+      will-change: transform;
+    }
+
+    /* Animación de pulso leve acelerada por hardware */
+    @keyframes subtlePulse {
+      0%, 100% {
+        transform: scale3d(1, 1, 1);
+      }
+      50% {
+        transform: scale3d(1.015, 1.015, 1);
+      }
+    }
+
+    .animate-rock-pulse {
+      animation: subtlePulse 3s infinite ease-in-out;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+
+    /* Transición suave de entrada/salida de cada red social */
+    .banner-transition {
+      transition: opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+                  transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Fondo de tablero de ajedrez para previsualizar transparencia */
+    .bg-checkerboard {
+      background-color: #121212;
+      background-image: 
+        linear-gradient(45deg, #1e1e1e 25%, transparent 25%), 
+        linear-gradient(-45deg, #1e1e1e 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #1e1e1e 75%), 
+        linear-gradient(-45deg, transparent 75%, #1e1e1e 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Fondo simulador de escena oscura de juego sin depender de descargas pesadas externas */
+    .bg-game-preview {
+      background:
+        radial-gradient(circle at 50% 40%, rgba(220, 38, 38, 0.18), transparent 60%),
+        radial-gradient(circle at 20% 80%, rgba(30, 58, 138, 0.35), transparent 50%),
+        linear-gradient(135deg, #090d16 0%, #18181b 50%, #09090b 100%);
+    }
+
+    /* Glassmorphism del panel */
+    .glass-panel {
+      background: rgba(15, 15, 20, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-checkerboard text-white min-h-screen flex flex-col justify-between items-center p-4 select-none" id="mainContainer">
+
+  <!-- Mensaje informativo superior (solo visible fuera de OBS) -->
+  <div id="topHelp" class="w-full max-w-2xl glass-panel border-red-900/40 rounded-xl p-3 text-xs text-zinc-300 flex items-center justify-between shadow-lg z-30 transition-opacity duration-200">
+    <div>
+      <span class="text-red-500 font-bold"><i class="fa-solid fa-bolt mr-1"></i>Banner Overlay Optimizado:</span>
+      Configura tus redes, velocidad y estilo, y haz clic en <span class="text-white font-semibold">"Copiar Link para OBS"</span> para obtener la vista limpia sin interfaz.
+    </div>
+    <span class="text-[11px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-2 py-0.5 rounded ml-3 shrink-0">GPU Ready</span>
+  </div>
+
+  <!-- BANNER PRINCIPAL (ANIMACIÓN REDES SOCIALES) -->
+  <div class="my-auto py-8 px-6 flex items-center justify-center z-10 pointer-events-none">
+    <div id="bannerScaleWrapper">
+      <!-- Elemento del Banner Animado sin fondo ni marco -->
+      <div id="bannerContent" class="flex items-center gap-4 sm:gap-6 animate-rock-pulse banner-transition opacity-0 translate-y-2">
+        
+        <!-- Icono de la Red Social -->
+        <div id="socialIconContainer" class="text-4xl sm:text-6xl text-white icon-glow-subtle flex items-center justify-center min-w-[55px]">
+          <i id="socialIcon" class="fa-brands fa-instagram text-white"></i>
+        </div>
+
+        <!-- Texto del Usuario con Tipografía Rockera/Gótica -->
+        <div id="socialHandle" class="font-rock-gothic text-4xl sm:text-6xl lg:text-7xl font-bold tracking-wider rock-text-subtle leading-none pt-2 whitespace-nowrap">
+          @don_demoledor
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL DE CONTROLES (SE OCULTA AUTOMÁTICAMENTE EN EL LINK DE OBS) -->
+  <div id="controlPanel" class="w-full max-w-2xl glass-panel rounded-2xl p-4 shadow-2xl mb-1 flex flex-col gap-3.5 z-30 transition-all duration-200">
+    
+    <!-- Encabezado del Panel -->
+    <div class="flex flex-wrap items-center justify-between border-b border-zinc-800 pb-2.5 gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-sliders text-red-500"></i>
+        <span class="font-bold text-sm text-zinc-100">Configurador de Banner para OBS</span>
+        <span class="text-[10px] bg-red-950 text-red-300 border border-red-800/50 px-2 py-0.5 rounded-full font-mono">Don Demoledor</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="text-zinc-400 text-xs mr-1">
+          Activo: <span id="currentNetwork" class="text-red-400 font-semibold">Instagram</span>
+        </div>
+        <button id="pauseBtn" class="flex items-center gap-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-lg text-xs transition">
+          <i class="fa-solid fa-pause text-red-400"></i> <span>Pausar</span>
+        </button>
+        <button id="nextBtn" class="flex items-center gap-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-lg text-xs transition">
+          <i class="fa-solid fa-forward text-red-400"></i> <span>Siguiente</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Editor Rápido de Redes Sociales -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+      <!-- Instagram -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2 flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300 font-semibold flex items-center gap-1.5"><i class="fa-brands fa-instagram text-pink-500"></i> Instagram</span>
+          <input type="checkbox" id="enableIg" checked class="accent-red-600 cursor-pointer" title="Mostrar/Ocultar Instagram">
+        </div>
+        <input type="text" id="handleIg" value="@don_demoledor" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-zinc-200 font-mono text-[11px] focus:outline-none focus:border-red-500">
+      </div>
+
+      <!-- TikTok -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2 flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300 font-semibold flex items-center gap-1.5"><i class="fa-brands fa-tiktok text-cyan-400"></i> TikTok</span>
+          <input type="checkbox" id="enableTt" checked class="accent-red-600 cursor-pointer" title="Mostrar/Ocultar TikTok">
+        </div>
+        <input type="text" id="handleTt" value="@don_demoledor" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-zinc-200 font-mono text-[11px] focus:outline-none focus:border-red-500">
+      </div>
+
+      <!-- Discord -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2 flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300 font-semibold flex items-center gap-1.5"><i class="fa-brands fa-discord text-indigo-400"></i> Discord</span>
+          <input type="checkbox" id="enableDc" checked class="accent-red-600 cursor-pointer" title="Mostrar/Ocultar Discord">
+        </div>
+        <input type="text" id="handleDc" value="don_demoledor" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-zinc-200 font-mono text-[11px] focus:outline-none focus:border-red-500">
+      </div>
+    </div>
+
+    <!-- Sliders y Estilo Visual -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+      
+      <!-- Velocidad de transición -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex justify-between">
+          <label class="text-zinc-400 font-medium">Tiempo por Red:</label>
+          <span id="speedValue" class="text-red-400 font-mono font-bold">3.5s</span>
+        </div>
+        <input type="range" id="speedSlider" min="1.5" max="10" value="3.5" step="0.5" class="w-full accent-red-600 cursor-pointer">
+      </div>
+
+      <!-- Escala / Tamaño del Banner -->
+      <div class="flex flex-col gap-1.5">
+        <div class="flex justify-between">
+          <label class="text-zinc-400 font-medium">Tamaño / Escala:</label>
+          <span id="scaleValue" class="text-red-400 font-mono font-bold">100%</span>
+        </div>
+        <input type="range" id="scaleSlider" min="50" max="150" value="100" step="5" class="w-full accent-red-600 cursor-pointer">
+      </div>
+
+      <!-- Color del Halo Rockero -->
+      <div class="flex flex-col gap-1.5">
+        <label class="text-zinc-400 font-medium">Color del Contorno / Halo:</label>
+        <div class="grid grid-cols-5 gap-1.5" id="themePresets">
+          <button data-theme="red" class="themeBtn h-6 rounded bg-red-600 border-2 border-white shadow" title="Rojo Demoledor (Original)"></button>
+          <button data-theme="orange" class="themeBtn h-6 rounded bg-orange-500 border border-zinc-700" title="Fuego Infernal"></button>
+          <button data-theme="blue" class="themeBtn h-6 rounded bg-blue-600 border border-zinc-700" title="Relámpago Azul"></button>
+          <button data-theme="purple" class="themeBtn h-6 rounded bg-purple-600 border border-zinc-700" title="Púrpura Gótico"></button>
+          <button data-theme="green" class="themeBtn h-6 rounded bg-emerald-600 border border-zinc-700" title="Verde Tóxico"></button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Fondos de Prueba y Botones de Exportación OBS -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-zinc-800 text-xs">
+      
+      <!-- Selector de Fondo de Prueba (Solo en editor) -->
+      <div class="flex items-center gap-1">
+        <span class="text-zinc-400 mr-1">Fondo Prueba:</span>
+        <button data-bg="bg-checkerboard" class="bgBtn py-1 px-2.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-200 border border-red-500">Malla</button>
+        <button data-bg="bg-black" class="bgBtn py-1 px-2.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">Negro</button>
+        <button data-bg="bg-game-preview" class="bgBtn py-1 px-2.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">Juego</button>
+        <button data-bg="bg-transparent" class="bgBtn py-1 px-2.5 bg-zinc-800 hover:bg-zinc-700 rounded text-zinc-300">Transp.</button>
+      </div>
+
+      <!-- Acciones para OBS -->
+      <div class="flex items-center gap-1.5">
+        <button id="copyObsUrlBtn" class="flex-1 sm:flex-initial py-1.5 px-3 bg-red-600 hover:bg-red-500 text-white rounded-lg font-semibold shadow-lg shadow-red-600/25 transition flex items-center justify-center gap-1.5 active:scale-95">
+          <i class="fa-solid fa-link"></i>
+          <span id="copyObsUrlText">Copiar Link para OBS (Solo Banner)</span>
+        </button>
+
+        <button id="downloadObsHtmlBtn" class="py-1.5 px-2.5 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border border-emerald-600/40 rounded-lg font-semibold transition flex items-center gap-1 active:scale-95" title="Descargar archivo .HTML listo para OBS sin interfaz">
+          <i class="fa-solid fa-download"></i>
+          <span>.HTML</span>
+        </button>
+
+        <button id="toggleObsMode" class="py-1.5 px-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-lg font-medium transition" title="Ocultar interfaz (Presiona 'H' para volver)">
+          <i class="fa-solid fa-eye-slash"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Caja con la URL generada -->
+    <div id="urlPreviewBox" class="hidden p-2 bg-zinc-950 border border-red-500/30 rounded-lg">
+      <div class="flex items-center justify-between text-[10px] mb-1">
+        <span class="text-red-400 font-semibold uppercase tracking-wider">Link Generado para Browser Source en OBS:</span>
+        <span class="text-emerald-400">✔ Sin UI y Fondo Transparente</span>
+      </div>
+      <input id="generatedUrlInput" type="text" readonly class="w-full bg-zinc-900 text-[10px] text-zinc-300 font-mono p-1.5 rounded border border-zinc-800 focus:outline-none select-all">
+    </div>
+
+    <div class="text-[10px] text-center text-zinc-500">
+      Tip: Presiona la tecla <kbd class="px-1.5 py-0.5 bg-zinc-800 text-zinc-300 rounded border border-zinc-700">H</kbd> en cualquier momento para ocultar o recuperar este panel.
+    </div>
+
+  </div>
+
+  <script>
+    // --- Paletas de Color para el Contorno y Resplandor Rockero ---
+    const colorThemes = {
+      red: {
+        stroke: '#e60000',
+        primary: 'rgba(230, 0, 0, 0.65)',
+        secondary: 'rgba(200, 0, 0, 0.45)',
+        ambient: 'rgba(180, 0, 0, 0.25)'
+      },
+      orange: {
+        stroke: '#ea580c',
+        primary: 'rgba(249, 115, 22, 0.7)',
+        secondary: 'rgba(234, 88, 12, 0.48)',
+        ambient: 'rgba(194, 65, 12, 0.28)'
+      },
+      blue: {
+        stroke: '#0284c7',
+        primary: 'rgba(56, 189, 248, 0.7)',
+        secondary: 'rgba(2, 132, 199, 0.48)',
+        ambient: 'rgba(3, 105, 161, 0.28)'
+      },
+      purple: {
+        stroke: '#9333ea',
+        primary: 'rgba(192, 132, 252, 0.7)',
+        secondary: 'rgba(147, 51, 234, 0.48)',
+        ambient: 'rgba(107, 33, 168, 0.28)'
+      },
+      green: {
+        stroke: '#059669',
+        primary: 'rgba(52, 211, 153, 0.7)',
+        secondary: 'rgba(5, 150, 105, 0.48)',
+        ambient: 'rgba(4, 120, 87, 0.28)'
+      }
+    };
+
+    // --- Estado Unificado de Configuración ---
+    const config = {
+      speed: 3.5,
+      scale: 100,
+      theme: 'red',
+      pulse: true,
+      igHandle: '@don_demoledor',
+      ttHandle: '@don_demoledor',
+      dcHandle: 'don_demoledor',
+      enableIg: true,
+      enableTt: true,
+      enableDc: true,
+      previewBg: 'bg-checkerboard',
+      uiVisible: true,
+      isObsOverlayMode: false
+    };
+
+    // --- Referencias DOM ---
+    const mainContainer = document.getElementById('mainContainer');
+    const topHelp = document.getElementById('topHelp');
+    const controlPanel = document.getElementById('controlPanel');
+    const bannerContent = document.getElementById('bannerContent');
+    const socialIcon = document.getElementById('socialIcon');
+    const socialHandle = document.getElementById('socialHandle');
+    const currentNetworkLabel = document.getElementById('currentNetwork');
+
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+    const scaleSlider = document.getElementById('scaleSlider');
+    const scaleValue = document.getElementById('scaleValue');
+
+    const handleIgInput = document.getElementById('handleIg');
+    const handleTtInput = document.getElementById('handleTt');
+    const handleDcInput = document.getElementById('handleDc');
+    const enableIgCheck = document.getElementById('enableIg');
+    const enableTtCheck = document.getElementById('enableTt');
+    const enableDcCheck = document.getElementById('enableDc');
+
+    const pauseBtn = document.getElementById('pauseBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const bgBtns = document.querySelectorAll('.bgBtn');
+    const themeBtns = document.querySelectorAll('.themeBtn');
+    const toggleObsMode = document.getElementById('toggleObsMode');
+    const copyObsUrlBtn = document.getElementById('copyObsUrlBtn');
+    const downloadObsHtmlBtn = document.getElementById('downloadObsHtmlBtn');
+    const urlPreviewBox = document.getElementById('urlPreviewBox');
+    const generatedUrlInput = document.getElementById('generatedUrlInput');
+
+    // Variables de control de animación (sin fugas de timers)
+    let currentIndex = 0;
+    let timer = null;
+    let fadeTimeout = null;
+    let isPaused = false;
+
+    // Obtener la lista filtrada de redes activas
+    function getActiveNetworks() {
+      const list = [];
+      if (config.enableIg && config.igHandle.trim() !== '') {
+        list.push({ name: 'Instagram', handle: config.igHandle.trim(), iconClass: 'fa-brands fa-instagram' });
+      }
+      if (config.enableTt && config.ttHandle.trim() !== '') {
+        list.push({ name: 'TikTok', handle: config.ttHandle.trim(), iconClass: 'fa-brands fa-tiktok' });
+      }
+      if (config.enableDc && config.dcHandle.trim() !== '') {
+        list.push({ name: 'Discord', handle: config.dcHandle.trim(), iconClass: 'fa-brands fa-discord' });
+      }
+      // Fallback de seguridad por si desactivan todas
+      if (list.length === 0) {
+        list.push({ name: 'Instagram', handle: '@don_demoledor', iconClass: 'fa-brands fa-instagram' });
+      }
+      return list;
+    }
+
+    // Aplicar variables CSS de color y escala
+    function applyVisualStyles() {
+      const themeData = colorThemes[config.theme] || colorThemes.red;
+      const root = document.documentElement;
+      root.style.setProperty('--stroke-color', themeData.stroke);
+      root.style.setProperty('--glow-primary', themeData.primary);
+      root.style.setProperty('--glow-secondary', themeData.secondary);
+      root.style.setProperty('--glow-ambient', themeData.ambient);
+      root.style.setProperty('--banner-scale', (config.scale / 100).toFixed(2));
+    }
+
+    // Actualizar el banner controlando que no se acumulen timeouts
+    function updateBanner(index, immediate = false) {
+      const networks = getActiveNetworks();
+      const safeIndex = index % networks.length;
+      const data = networks[safeIndex];
+
+      if (fadeTimeout) {
+        clearTimeout(fadeTimeout);
+        fadeTimeout = null;
+      }
+
+      if (immediate) {
+        socialIcon.className = `${data.iconClass} text-white`;
+        socialHandle.textContent = data.handle;
+        currentNetworkLabel.textContent = data.name;
+        bannerContent.classList.remove('opacity-0', 'translate-y-2');
+        bannerContent.classList.add('opacity-100', 'translate-y-0');
+        return;
+      }
+
+      // Fade out suave
+      bannerContent.classList.add('opacity-0', 'translate-y-2');
+      bannerContent.classList.remove('opacity-100', 'translate-y-0');
+
+      fadeTimeout = setTimeout(() => {
+        socialIcon.className = `${data.iconClass} text-white`;
+        socialHandle.textContent = data.handle;
+        currentNetworkLabel.textContent = data.name;
+
+        // Fade in suave
+        bannerContent.classList.remove('opacity-0', 'translate-y-2');
+        bannerContent.classList.add('opacity-100', 'translate-y-0');
+        fadeTimeout = null;
+      }, 380);
+    }
+
+    function nextSocial() {
+      const networks = getActiveNetworks();
+      currentIndex = (currentIndex + 1) % networks.length;
+      updateBanner(currentIndex);
+    }
+
+    function startTimer() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        if (!isPaused && !document.hidden) {
+          nextSocial();
+        }
+      }, config.speed * 1000);
+    }
+
+    // Pausar animaciones si la pestaña o escena de OBS no está activa para ahorrar CPU/GPU
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        updateBanner(currentIndex, true);
+      }
+    });
+
+    // --- Generación y Lectura de Parámetros URL para OBS ---
+    function generateObsUrl() {
+      const baseUrl = window.location.href.split('?')[0];
+      const params = new URLSearchParams();
+      params.set('obs', '1'); // Fuerza modo silencioso para OBS (Cero UI, fondo transparente)
+      params.set('speed', config.speed);
+      params.set('scale', config.scale);
+      params.set('theme', config.theme);
+      params.set('ig', config.igHandle);
+      params.set('tt', config.ttHandle);
+      params.set('dc', config.dcHandle);
+      params.set('eig', config.enableIg ? '1' : '0');
+      params.set('ett', config.enableTt ? '1' : '0');
+      params.set('edc', config.enableDc ? '1' : '0');
+      return `${baseUrl}?${params.toString()}`;
+    }
+
+    function syncUrlRealtime() {
+      if (config.isObsOverlayMode) return;
+      try {
+        const params = new URLSearchParams();
+        params.set('speed', config.speed);
+        params.set('scale', config.scale);
+        params.set('theme', config.theme);
+        params.set('ig', config.igHandle);
+        params.set('tt', config.ttHandle);
+        params.set('dc', config.dcHandle);
+        params.set('eig', config.enableIg ? '1' : '0');
+        params.set('ett', config.enableTt ? '1' : '0');
+        params.set('edc', config.enableDc ? '1' : '0');
+        window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+      } catch (e) {
+        // Ignorar restricciones de historial dentro de iframes seguros
+      }
+      if (generatedUrlInput) {
+        generatedUrlInput.value = generateObsUrl();
+      }
+    }
+
+    function loadConfigFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+
+      if (params.has('speed')) {
+        const sp = parseFloat(params.get('speed'));
+        if (!isNaN(sp) && sp >= 1 && sp <= 20) config.speed = sp;
+      }
+      if (params.has('scale')) {
+        const sc = parseInt(params.get('scale'));
+        if (!isNaN(sc) && sc >= 30 && sc <= 250) config.scale = sc;
+      }
+      if (params.has('theme') && colorThemes[params.get('theme')]) {
+        config.theme = params.get('theme');
+      }
+      if (params.has('ig')) config.igHandle = params.get('ig');
+      if (params.has('tt')) config.ttHandle = params.get('tt');
+      if (params.has('dc')) config.dcHandle = params.get('dc');
+
+      if (params.has('eig')) config.enableIg = params.get('eig') !== '0';
+      if (params.has('ett')) config.enableTt = params.get('ett') !== '0';
+      if (params.has('edc')) config.enableDc = params.get('edc') !== '0';
+
+      if (params.get('obs') === '1' || params.get('mode') === 'obs') {
+        config.isObsOverlayMode = true;
+        config.uiVisible = false;
+      }
+    }
+
+    function syncUiControls() {
+      speedSlider.value = config.speed;
+      speedValue.textContent = `${config.speed}s`;
+
+      scaleSlider.value = config.scale;
+      scaleValue.textContent = `${config.scale}%`;
+
+      handleIgInput.value = config.igHandle;
+      handleTtInput.value = config.ttHandle;
+      handleDcInput.value = config.dcHandle;
+
+      enableIgCheck.checked = config.enableIg;
+      enableTtCheck.checked = config.enableTt;
+      enableDcCheck.checked = config.enableDc;
+
+      themeBtns.forEach(btn => {
+        if (btn.getAttribute('data-theme') === config.theme) {
+          btn.classList.add('border-2', 'border-white', 'shadow');
+          btn.classList.remove('border', 'border-zinc-700');
+        } else {
+          btn.classList.remove('border-2', 'border-white', 'shadow');
+          btn.classList.add('border', 'border-zinc-700');
+        }
+      });
+    }
+
+    // Mostrar u ocultar absolutamente toda la UI para que en OBS solo salga el banner
+    function setUiVisibility(visible) {
+      config.uiVisible = visible;
+      if (visible) {
+        controlPanel.classList.remove('hidden');
+        topHelp.classList.remove('hidden');
+        mainContainer.className = `text-white min-h-screen flex flex-col justify-between items-center p-4 select-none ${config.previewBg}`;
+      } else {
+        controlPanel.classList.add('hidden');
+        topHelp.classList.add('hidden');
+        mainContainer.className = 'text-white min-h-screen flex flex-col justify-center items-center p-4 select-none bg-transparent';
+      }
+    }
+
+    // --- Eventos de Controles ---
+    speedSlider.addEventListener('input', (e) => {
+      config.speed = parseFloat(e.target.value);
+      speedValue.textContent = `${config.speed}s`;
+      startTimer();
+      syncUrlRealtime();
+    });
+
+    scaleSlider.addEventListener('input', (e) => {
+      config.scale = parseInt(e.target.value);
+      scaleValue.textContent = `${config.scale}%`;
+      applyVisualStyles();
+      syncUrlRealtime();
+    });
+
+    const onNetworkInputChange = () => {
+      config.igHandle = handleIgInput.value;
+      config.ttHandle = handleTtInput.value;
+      config.dcHandle = handleDcInput.value;
+      config.enableIg = enableIgCheck.checked;
+      config.enableTt = enableTtCheck.checked;
+      config.enableDc = enableDcCheck.checked;
+      currentIndex = 0;
+      updateBanner(currentIndex, true);
+      startTimer();
+      syncUrlRealtime();
+    };
+
+    [handleIgInput, handleTtInput, handleDcInput].forEach(inp => inp.addEventListener('input', onNetworkInputChange));
+    [enableIgCheck, enableTtCheck, enableDcCheck].forEach(chk => chk.addEventListener('change', onNetworkInputChange));
+
+    themeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.theme = btn.getAttribute('data-theme');
+        syncUiControls();
+        applyVisualStyles();
+        syncUrlRealtime();
+      });
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      isPaused = !isPaused;
+      if (isPaused) {
+        pauseBtn.innerHTML = '<i class="fa-solid fa-play text-emerald-400"></i> <span>Reanudar</span>';
+      } else {
+        pauseBtn.innerHTML = '<i class="fa-solid fa-pause text-red-400"></i> <span>Pausar</span>';
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      nextSocial();
+      startTimer();
+    });
+
+    bgBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        bgBtns.forEach(b => b.classList.remove('border', 'border-red-500'));
+        btn.classList.add('border', 'border-red-500');
+
+        config.previewBg = btn.getAttribute('data-bg');
+        if (config.uiVisible) {
+          mainContainer.className = `text-white min-h-screen flex flex-col justify-between items-center p-4 select-none ${config.previewBg}`;
+        }
+      });
+    });
+
+    toggleObsMode.addEventListener('click', () => {
+      setUiVisibility(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      // No interceptar la tecla H si el usuario está escribiendo su @handle en un input
+      if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') {
+        return;
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        setUiVisibility(!config.uiVisible);
+      }
+    });
+
+    // Copiar URL para OBS con todos los parámetros
+    copyObsUrlBtn.addEventListener('click', () => {
+      const obsUrl = generateObsUrl();
+      const copyTextSpan = document.getElementById('copyObsUrlText');
+
+      generatedUrlInput.value = obsUrl;
+      urlPreviewBox.classList.remove('hidden');
+
+      try {
+        const dummy = document.createElement('input');
+        document.body.appendChild(dummy);
+        dummy.value = obsUrl;
+        dummy.select();
+        document.execCommand('copy');
+        document.body.removeChild(dummy);
+
+        copyTextSpan.textContent = '¡Link OBS Copiado!';
+        setTimeout(() => {
+          copyTextSpan.textContent = 'Copiar Link para OBS (Solo Banner)';
+        }, 2500);
+      } catch (err) {
+        copyTextSpan.textContent = 'Copia el link de abajo';
+      }
+    });
+
+    // Descargar Archivo .HTML Autónomo preconfigurado sin UI para OBS
+    downloadObsHtmlBtn.addEventListener('click', () => {
+      const currentDoc = document.documentElement.outerHTML;
+      const presetScript = `<script>window.__OBS_BANNER_PRESET__ = ${JSON.stringify({
+        ...config,
+        uiVisible: false,
+        isObsOverlayMode: true
+      })};<\/script>`;
+
+      const standaloneHtml = '<!DOCTYPE html>\n' + currentDoc.replace('<head>', '<head>\n' + presetScript);
+      const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `banner-obs-${config.igHandle.replace(/[^a-zA-Z0-9_-]/g, '') || 'streamer'}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // --- Inicialización ---
+    window.onload = () => {
+      if (window.__OBS_BANNER_PRESET__) {
+        Object.assign(config, window.__OBS_BANNER_PRESET__);
+      }
+      loadConfigFromUrl();
+      syncUiControls();
+      applyVisualStyles();
+      setUiVisibility(config.uiVisible);
+      updateBanner(0, true);
+      startTimer();
+    };
+  </script>
+</body>
+</html>

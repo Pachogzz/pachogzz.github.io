@@ -110,7 +110,7 @@ ${sanitizedMessage}
 Me interesa trabajar contigo en un proyecto web.`
 
       const encodedMessage = encodeURIComponent(whatsappMessage)
-      const whatsappUrl = `https://wa.me/52?text=${encodedMessage}`
+      const whatsappUrl = `https://wa.me/5218119184632?text=${encodedMessage}`
 
       // Open WhatsApp
       window.open(whatsappUrl, '_blank')

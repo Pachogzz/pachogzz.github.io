@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stream Webcam Flame & Neon Beams Overlay v3.0</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: transparent;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Custom Scrollbar for Settings Panel */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.8);
+        }
+
+        /* Glassmorphism Styling */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+            transition: transform 0.1s ease, background 0.2s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #818cf8;
+        }
+
+        /* OBS Capture mode grid checker background */
+        .checker-bg {
+            background-color: #0b0f19;
+            background-image: linear-gradient(45deg, #111827 25%, transparent 25%), 
+                              linear-gradient(-45deg, #111827 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #111827 75%), 
+                              linear-gradient(-45deg, transparent 75%, #111827 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center relative overflow-hidden checker-bg" id="body-bg">
+
+    <!-- Main Rendering Canvas -->
+    <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+    <!-- Interactive Mock Webcam Screen (Only visible when UI is open for previewing) -->
+    <div id="webcamPreview" class="absolute z-0 flex flex-col items-center justify-center text-slate-500 border border-dashed border-slate-700/60 transition-opacity duration-300 pointer-events-none rounded-lg" style="width: 640px; height: 360px;">
+        <i class="fa-solid fa-video text-4xl mb-3 opacity-40"></i>
+        <span class="text-xs font-semibold uppercase tracking-widest opacity-60">Área de Cámara del Streamer</span>
+        <span class="text-[10px] mt-1 text-slate-600">Esta caja gris desaparecerá en OBS</span>
+    </div>
+
+    <!-- UI Overlay Toggle Button (Floating) -->
+    <button id="toggleUiBtn" class="fixed top-4 right-4 z-50 bg-slate-900/90 hover:bg-slate-800 text-slate-200 p-3 rounded-full shadow-lg border border-slate-700/80 transition-all duration-200 hover:scale-105 active:scale-95 group" title="Ocultar/Mostrar Configuración (Presiona 'H')">
+        <i class="fa-solid fa-sliders text-indigo-400 group-hover:rotate-45 transition-transform duration-300"></i>
+    </button>
+
+    <!-- OBS Notice Badge + FPS Counter -->
+    <div id="obsBadge" class="fixed bottom-4 left-4 z-40 glass-panel px-3 py-2 rounded-lg text-xs text-slate-300 flex items-center gap-2 border border-slate-700/50 shadow-xl pointer-events-auto">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Listo para OBS (Motor v3.0)</span>
+        <span class="text-indigo-400 font-mono text-[11px] ml-1 border-l border-slate-700 pl-2" id="fpsCounter">60 FPS</span>
+        <button id="closeBadge" class="ml-2 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Control Panel Drawer -->
+    <div id="controlPanel" class="fixed top-4 left-4 z-50 w-80 max-h-[calc(100vh-2rem)] glass-panel rounded-2xl p-5 text-slate-200 shadow-2xl flex flex-col gap-3.5 overflow-y-auto transition-all duration-300 transform translate-x-0">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-fire-flame-curved text-indigo-400 text-lg"></i>
+                <h1 class="font-bold text-sm tracking-wide text-white">Marco de Flamas Streamer</h1>
+            </div>
+            <span class="text-[10px] font-mono bg-indigo-950 text-indigo-300 px-2.5 py-0.5 rounded-full border border-indigo-700/60 font-semibold">v3.0</span>
+        </div>
+
+        <!-- Preset Flame Colors -->
+        <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Color de Fuego / Neón</label>
+            <div class="grid grid-cols-6 gap-1.5" id="colorPresets">
+                <button data-preset="red" class="preset-btn h-8 rounded-lg border border-red-500/50 bg-gradient-to-t from-red-900 via-red-600 to-rose-200 shadow-sm transition-transform hover:scale-105 active:scale-95 ring-2 ring-indigo-500" title="Rojo Carmesí (Estilo Referencia)"></button>
+                <button data-preset="orange" class="preset-btn h-8 rounded-lg border border-amber-500/50 bg-gradient-to-t from-red-600 via-orange-500 to-yellow-300 shadow-sm transition-transform hover:scale-105 active:scale-95" title="Hellfire Clásico (Ghost Rider)"></button>
+                <button data-preset="blue" class="preset-btn h-8 rounded-lg border border-cyan-500/50 bg-gradient-to-t from-blue-700 via-cyan-500 to-sky-200 shadow-sm transition-transform hover:scale-105 active:scale-95" title="Fuego Cósmico / Azul"></button>
+                <button data-preset="pink" class="preset-btn h-8 rounded-lg border border-pink-500/50 bg-gradient-to-t from-purple-700 via-pink-500 to-rose-300 shadow-sm transition-transform hover:scale-105 active:scale-95" title="Penance Purple"></button>
+                <button data-preset="green" class="preset-btn h-8 rounded-lg border border-emerald-500/50 bg-gradient-to-t from-emerald-800 via-emerald-500 to-teal-200 shadow-sm transition-transform hover:scale-105 active:scale-95" title="Fuego Ácido Verde"></button>
+                <button data-preset="gold" class="preset-btn h-8 rounded-lg border border-yellow-500/50 bg-gradient-to-t from-amber-700 via-yellow-500 to-amber-100 shadow-sm transition-transform hover:scale-105 active:scale-95" title="Fuego Dorado Sagrado"></button>
+            </div>
+        </div>
+
+        <!-- NEW v3.0 OPTION 1: Selector de Cantidad de Rayos de Fuego (1 a 5 o Marco Completo) -->
+        <div class="space-y-1.5 bg-slate-900/50 p-2.5 rounded-xl border border-indigo-500/20">
+            <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt text-amber-400"></i> Rayos Giratorios (Máx 5)
+                </label>
+                <span id="rayCountBadge" class="text-[10px] font-mono text-emerald-400">2 Rayos</span>
+            </div>
+            <div class="grid grid-cols-6 gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800 text-xs text-center font-semibold">
+                <button data-rays="1" class="ray-btn py-1 rounded text-slate-400 hover:text-white transition-all" title="1 Rayo girando alrededor del marco">1</button>
+                <button data-rays="2" class="ray-btn py-1 rounded bg-indigo-600 text-white shadow transition-all" title="2 Rayos simétricos persiguiéndose (Como en la imagen)">2</button>
+                <button data-rays="3" class="ray-btn py-1 rounded text-slate-400 hover:text-white transition-all" title="3 Rayos equidistantes">3</button>
+                <button data-rays="4" class="ray-btn py-1 rounded text-slate-400 hover:text-white transition-all" title="4 Rayos equidistantes">4</button>
+                <button data-rays="5" class="ray-btn py-1 rounded text-slate-400 hover:text-white transition-all" title="5 Rayos equidistantes">5</button>
+                <button data-rays="0" class="ray-btn py-1 rounded text-slate-400 hover:text-white transition-all text-[10px]" title="Marco 100% continuo sin cortes">Full</button>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-tight">Cada rayo gira siguiendo la línea y deja una estela que se desvanece sin unirse con el siguiente.</p>
+        </div>
+
+        <!-- Aspect Ratio -->
+        <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Relación de Aspecto / Uso</label>
+            <div class="grid grid-cols-5 gap-1 bg-slate-900/60 p-1 rounded-xl border border-slate-800 text-xs text-center font-medium">
+                <button data-aspect="16:9" class="aspect-btn py-1.5 rounded-lg bg-indigo-600 text-white transition-all shadow" title="Cámara Horizontal Estándar">16:9</button>
+                <button data-aspect="4:3" class="aspect-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition-all" title="Cámara Clásica">4:3</button>
+                <button data-aspect="1:1" class="aspect-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition-all" title="Cámara Cuadrada / Icono">1:1</button>
+                <button data-aspect="9:16" class="aspect-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition-all" title="Formato Vertical / TikTok / Shorts">9:16</button>
+                <button data-aspect="free" class="aspect-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition-all" title="Se adapta al ancho/alto total de la ventana o bloque de OBS">Full</button>
+            </div>
+        </div>
+
+        <!-- Sliders Section -->
+        <div class="space-y-3 pt-0.5">
+            <!-- Frame Scale/Size -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Tamaño del Marco</span>
+                    <span id="scaleVal" class="text-indigo-400 font-mono">75%</span>
+                </div>
+                <input type="range" id="scaleSlider" min="30" max="96" value="75">
+            </div>
+
+            <!-- LED Tube Thickness -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Grosor de Tubo LED</span>
+                    <span id="ledThicknessVal" class="text-indigo-400 font-mono">6px</span>
+                </div>
+                <input type="range" id="ledThicknessSlider" min="2" max="16" value="6">
+            </div>
+
+            <!-- Flame Thickness/Length -->
+            <div class="space-y-1" id="flameThicknessControlGroup">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Volumen / Altura de Flamas</span>
+                    <span id="thicknessVal" class="text-indigo-400 font-mono">32px</span>
+                </div>
+                <input type="range" id="thicknessSlider" min="10" max="75" value="32">
+            </div>
+
+            <!-- Corner Roundness -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Curvatura de Esquinas</span>
+                    <span id="radiusVal" class="text-indigo-400 font-mono">12px</span>
+                </div>
+                <input type="range" id="radiusSlider" min="0" max="48" value="12">
+            </div>
+
+            <!-- Flame & Ray Speed -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Velocidad de Giro y Fuego</span>
+                    <span id="speedVal" class="text-indigo-400 font-mono">1.0x</span>
+                </div>
+                <input type="range" id="speedSlider" min="0.2" max="3.0" step="0.1" value="1.0">
+            </div>
+
+            <!-- Particle Density -->
+            <div class="space-y-1" id="densityControlGroup">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Densidad de Flamas en el Rayo</span>
+                    <span id="densityVal" class="text-indigo-400 font-mono">Media</span>
+                </div>
+                <input type="range" id="densitySlider" min="1" max="3" step="1" value="2">
+            </div>
+
+            <!-- Glow Intensity -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-300">Resplandor Térmico / Neón</span>
+                    <span id="glowVal" class="text-indigo-400 font-mono">Alto</span>
+                </div>
+                <input type="range" id="glowSlider" min="0" max="35" value="24">
+            </div>
+        </div>
+
+        <!-- Toggle Controls (Includes NEW v3.0 Option 2: Flames Toggle vs Neon Only) -->
+        <div class="pt-2 border-t border-slate-700/60 space-y-2.5">
+            <!-- NEW v3.0 OPTION 2: Activar/Desactivar las Flamas (o dejar solo el efecto Neón) -->
+            <div class="flex items-center justify-between bg-indigo-950/40 px-2.5 py-1.5 rounded-lg border border-indigo-500/30">
+                <div class="flex flex-col">
+                    <span class="text-xs font-semibold text-white">Activar Flamas de Fuego</span>
+                    <span class="text-[10px] text-indigo-300">Apágalo para dejar solo los Rayos Neón</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="flamesToggle" class="sr-only peer" checked>
+                    <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs text-slate-300">Efecto Tubo Neón LED</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="innerBorderToggle" class="sr-only peer" checked>
+                    <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs text-slate-300">Fondo Oscuro de Vista Previa</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="bgPreviewToggle" class="sr-only peer" checked>
+                    <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                </label>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="pt-1 flex flex-col gap-2">
+            <button id="copyUrlBtn" class="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 active:scale-95">
+                <i class="fa-solid fa-link"></i>
+                <span id="copyUrlBtnText">Copiar Link para OBS (Solo Marco)</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button id="downloadObsFileBtn" class="py-2 px-2.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 rounded-xl text-[11px] font-semibold border border-emerald-500/30 transition-all flex items-center justify-center gap-1.5 active:scale-95" title="Descarga un archivo .html con tus ajustes actuales y sin menús para cargar como Archivo Local en OBS">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Descargar .HTML</span>
+                </button>
+
+                <button id="hideUiModeBtn" class="py-2 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-[11px] font-semibold border border-slate-700 transition-all flex items-center justify-center gap-1.5 active:scale-95" title="Previsualizar cómo se verá limpio en OBS">
+                    <i class="fa-solid fa-eye-slash"></i>
+                    <span>Vista Previa OBS</span>
+                </button>
+            </div>
+
+            <!-- Generated URL Preview Box -->
+            <div id="urlPreviewBox" class="hidden mt-1 p-2 bg-slate-950/90 border border-indigo-500/30 rounded-lg">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] text-indigo-400 font-semibold uppercase tracking-wider">URL v3.0 Lista para OBS:</span>
+                    <span class="text-[9px] text-emerald-400">Fondo Transparente Activo</span>
+                </div>
+                <input id="generatedUrlInput" type="text" readonly class="w-full bg-slate-900 text-[10px] text-slate-300 font-mono p-1.5 rounded border border-slate-800 focus:outline-none select-all" value="">
+            </div>
+        </div>
+
+        <p class="text-[10px] text-center text-slate-500">Tip: Presiona <kbd class="px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded border border-slate-700">H</kbd> para mostrar/ocultar los controles en cualquier momento.</p>
+    </div>
+
+    <!-- JavaScript Logic (v3.0 Ultra-Optimized Rotating Fire & Neon Beams Engine) -->
+    <script>
+        // --- Realistic Flame & Neon Color Palettes ---
+        const colorPalettes = {
+            red: {
+                core: '#ffffff',
+                innerLed: '#ff9999',
+                outerLed: '#ff0015',
+                layerOuter: 'rgba(190, 0, 15, 0.32)',
+                layerMid: 'rgba(255, 15, 30, 0.50)',
+                layerInner: 'rgba(255, 130, 130, 0.70)',
+                layerCore: 'rgba(255, 245, 245, 0.90)',
+                glow: 'rgba(255, 10, 25, 0.80)'
+            },
+            orange: {
+                core: '#ffffff',
+                innerLed: '#ffe066',
+                outerLed: '#ff4500',
+                layerOuter: 'rgba(210, 25, 0, 0.28)',
+                layerMid: 'rgba(255, 105, 0, 0.45)',
+                layerInner: 'rgba(255, 200, 40, 0.65)',
+                layerCore: 'rgba(255, 255, 225, 0.85)',
+                glow: 'rgba(255, 80, 0, 0.75)'
+            },
+            blue: {
+                core: '#ffffff',
+                innerLed: '#a6f0ff',
+                outerLed: '#0066ff',
+                layerOuter: 'rgba(0, 45, 210, 0.28)',
+                layerMid: 'rgba(0, 150, 255, 0.45)',
+                layerInner: 'rgba(110, 230, 255, 0.65)',
+                layerCore: 'rgba(235, 255, 255, 0.85)',
+                glow: 'rgba(0, 140, 255, 0.75)'
+            },
+            pink: {
+                core: '#ffffff',
+                innerLed: '#ffb3ec',
+                outerLed: '#d000ff',
+                layerOuter: 'rgba(130, 0, 180, 0.28)',
+                layerMid: 'rgba(235, 20, 180, 0.45)',
+                layerInner: 'rgba(255, 140, 230, 0.65)',
+                layerCore: 'rgba(255, 240, 255, 0.85)',
+                glow: 'rgba(230, 30, 160, 0.75)'
+            },
+            green: {
+                core: '#ffffff',
+                innerLed: '#b3ffcc',
+                outerLed: '#00cc44',
+                layerOuter: 'rgba(0, 95, 35, 0.28)',
+                layerMid: 'rgba(10, 205, 95, 0.45)',
+                layerInner: 'rgba(130, 255, 180, 0.65)',
+                layerCore: 'rgba(240, 255, 245, 0.85)',
+                glow: 'rgba(0, 220, 100, 0.75)'
+            },
+            gold: {
+                core: '#ffffff',
+                innerLed: '#ffffaa',
+                outerLed: '#e69900',
+                layerOuter: 'rgba(165, 80, 0, 0.28)',
+                layerMid: 'rgba(245, 165, 10, 0.45)',
+                layerInner: 'rgba(255, 230, 110, 0.65)',
+                layerCore: 'rgba(255, 255, 240, 0.85)',
+                glow: 'rgba(245, 185, 20, 0.75)'
+            }
+        };
+
+        // --- Configuration State (v3.0) ---
+        const config = {
+            preset: 'red',          // Default 'red' matching the reference image
+            rayCount: 2,            // 1..5 rotating beams, or 0 for Full 360 continuous frame
+            showFlames: true,       // Toggle flames ON/OFF (leaving pure Neon beams if OFF)
+            showInnerBorder: true,  // Toggle Neon LED core ON/OFF
+            aspectRatio: '16:9',
+            scale: 0.75,
+            flameThickness: 32,
+            ledThickness: 6,
+            borderRadius: 12,
+            speed: 1.0,
+            densityMultiplier: 2,
+            glowIntensity: 24,
+            uiVisible: true,
+            bgPreview: true,
+            isObsOverlayMode: false
+        };
+
+        // --- URL Parameter Serialization & Hydration for OBS ---
+        function generateObsUrl() {
+            const baseUrl = window.location.href.split('?')[0];
+            const params = new URLSearchParams();
+            params.set('obs', '1');
+            params.set('preset', config.preset);
+            params.set('rays', config.rayCount);
+            params.set('flames', config.showFlames ? '1' : '0');
+            params.set('border', config.showInnerBorder ? '1' : '0');
+            params.set('aspect', config.aspectRatio);
+            params.set('scale', Math.round(config.scale * 100));
+            params.set('led', config.ledThickness);
+            params.set('flame', config.flameThickness);
+            params.set('radius', config.borderRadius);
+            params.set('speed', config.speed.toFixed(1));
+            params.set('density', config.densityMultiplier);
+            params.set('glow', config.glowIntensity);
+            return `${baseUrl}?${params.toString()}`;
+        }
+
+        function syncUrlQueryRealtime() {
+            if (config.isObsOverlayMode) return;
+            try {
+                const params = new URLSearchParams();
+                params.set('preset', config.preset);
+                params.set('rays', config.rayCount);
+                params.set('flames', config.showFlames ? '1' : '0');
+                params.set('border', config.showInnerBorder ? '1' : '0');
+                params.set('aspect', config.aspectRatio);
+                params.set('scale', Math.round(config.scale * 100));
+                params.set('led', config.ledThickness);
+                params.set('flame', config.flameThickness);
+                params.set('radius', config.borderRadius);
+                params.set('speed', config.speed.toFixed(1));
+                params.set('density', config.densityMultiplier);
+                params.set('glow', config.glowIntensity);
+                window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+            } catch (e) {
+                // Ignore SecurityError in sandboxed preview iframes
+            }
+            const urlInput = document.getElementById('generatedUrlInput');
+            if (urlInput) urlInput.value = generateObsUrl();
+        }
+
+        function loadConfigFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('preset') && colorPalettes[params.get('preset')]) {
+                config.preset = params.get('preset');
+            }
+            if (params.has('rays')) {
+                const rCount = parseInt(params.get('rays'));
+                if (!isNaN(rCount) && rCount >= 0 && rCount <= 5) config.rayCount = rCount;
+            }
+            if (params.has('flames')) {
+                config.showFlames = params.get('flames') !== '0';
+            }
+            if (params.has('border')) {
+                config.showInnerBorder = params.get('border') !== '0';
+            }
+            if (params.has('aspect')) {
+                const asp = params.get('aspect');
+                if (['16:9', '4:3', '1:1', '9:16', 'free'].includes(asp)) config.aspectRatio = asp;
+            }
+            if (params.has('scale')) {
+                const s = parseFloat(params.get('scale'));
+                if (!isNaN(s) && s >= 20 && s <= 100) config.scale = s / 100;
+            }
+            if (params.has('led')) {
+                const l = parseFloat(params.get('led'));
+                if (!isNaN(l) && l >= 1 && l <= 30) config.ledThickness = l;
+            }
+            if (params.has('flame')) {
+                const f = parseFloat(params.get('flame'));
+                if (!isNaN(f) && f >= 5 && f <= 120) config.flameThickness = f;
+            }
+            if (params.has('radius')) {
+                const r = parseFloat(params.get('radius'));
+                if (!isNaN(r) && r >= 0 && r <= 100) config.borderRadius = r;
+            }
+            if (params.has('speed')) {
+                const sp = parseFloat(params.get('speed'));
+                if (!isNaN(sp) && sp >= 0.1 && sp <= 5.0) config.speed = sp;
+            }
+            if (params.has('density')) {
+                const d = parseInt(params.get('density'));
+                if (!isNaN(d) && d >= 1 && d <= 3) config.densityMultiplier = d;
+            }
+            if (params.has('glow')) {
+                const g = parseFloat(params.get('glow'));
+                if (!isNaN(g) && g >= 0 && g <= 60) config.glowIntensity = g;
+            }
+            if (params.get('obs') === '1' || params.get('mode') === 'obs') {
+                config.isObsOverlayMode = true;
+                config.uiVisible = false;
+                config.bgPreview = false;
+            }
+        }
+
+        // --- Setup Main Canvas & Offscreen Static Cache Canvas ---
+        const canvas = document.getElementById('overlayCanvas');
+        const ctx = canvas.getContext('2d', { alpha: true });
+
+        // Offscreen cache used when rayCount === 0 (Full 360 mode)
+        const borderCacheCanvas = document.createElement('canvas');
+        const borderCacheCtx = borderCacheCanvas.getContext('2d');
+        let borderCacheDirty = true;
+
+        const webcamPreview = document.getElementById('webcamPreview');
+        const controlPanel = document.getElementById('controlPanel');
+        const bodyBg = document.getElementById('body-bg');
+        const fpsCounter = document.getElementById('fpsCounter');
+
+        let width = 0;
+        let height = 0;
+        let frameRect = { x: 0, y: 0, w: 0, h: 0 };
+
+        // --- Fast 2D Simplex Noise (Zero Allocation) ---
+        const FastSimplex = (function() {
+            const perm = new Uint8Array(512);
+            const p = new Uint8Array(256);
+            for (let i = 0; i < 256; i++) p[i] = i;
+            for (let i = 255; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const temp = p[i];
+                p[i] = p[j];
+                p[j] = temp;
+            }
+            for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+
+            const F2 = 0.5 * (Math.sqrt(3.0) - 1.0);
+            const G2 = (3.0 - Math.sqrt(3.0)) / 6.0;
+
+            function noise2D(xin, yin) {
+                const s = (xin + yin) * F2;
+                const i = Math.floor(xin + s);
+                const j = Math.floor(yin + s);
+                const t = (i + j) * G2;
+                const x0 = xin - (i - t);
+                const y0 = yin - (j - t);
+                const i1 = x0 > y0 ? 1 : 0;
+                const j1 = x0 > y0 ? 0 : 1;
+                const x1 = x0 - i1 + G2;
+                const y1 = y0 - j1 + G2;
+                const x2 = x0 - 1.0 + 2.0 * G2;
+                const y2 = y0 - 1.0 + 2.0 * G2;
+
+                let n0 = 0, n1 = 0, n2 = 0;
+                let t0 = 0.5 - x0 * x0 - y0 * y0;
+                if (t0 > 0) {
+                    t0 *= t0;
+                    n0 = t0 * t0 * (x0 + y0);
+                }
+                let t1 = 0.5 - x1 * x1 - y1 * y1;
+                if (t1 > 0) {
+                    t1 *= t1;
+                    n1 = t1 * t1 * (x1 + y1);
+                }
+                let t2 = 0.5 - x2 * x2 - y2 * y2;
+                if (t2 > 0) {
+                    t2 *= t2;
+                    n2 = t2 * t2 * (x2 + y2);
+                }
+                return 70.0 * (n0 + n1 + n2);
+            }
+
+            function fbm2(x, y) {
+                return 0.65 * noise2D(x, y) + 0.35 * noise2D(x * 2.1, y * 2.1);
+            }
+
+            return { noise2D, fbm2 };
+        })();
+
+        // --- Pre-computed Perimeter Look-Up Table (LUT) ---
+        const LUT_SIZE = 1024;
+        const perimeterLUT = new Float32Array(LUT_SIZE * 6); // [px, py, nx, ny, tx, ty]
+
+        function computePerimeterPointRaw(distance, w, h, r, x0, y0) {
+            const clampedR = Math.min(r, w * 0.5, h * 0.5);
+            const topW = w - 2 * clampedR;
+            const rightH = h - 2 * clampedR;
+            const bottomW = topW;
+            const leftH = rightH;
+            const cornerLen = 0.5 * Math.PI * clampedR;
+            const totalPerimeter = topW + rightH + bottomW + leftH + 4 * cornerLen;
+
+            let d = ((distance % totalPerimeter) + totalPerimeter) % totalPerimeter;
+
+            if (d < topW) {
+                return { px: x0 + clampedR + d, py: y0, nx: 0, ny: -1, tx: 1, ty: 0 };
+            }
+            d -= topW;
+
+            if (d < cornerLen) {
+                const a = (d / cornerLen) * (Math.PI * 0.5) - Math.PI * 0.5;
+                const ca = Math.cos(a), sa = Math.sin(a);
+                return { px: x0 + w - clampedR + clampedR * ca, py: y0 + clampedR + clampedR * sa, nx: ca, ny: sa, tx: -sa, ty: ca };
+            }
+            d -= cornerLen;
+
+            if (d < rightH) {
+                return { px: x0 + w, py: y0 + clampedR + d, nx: 1, ny: 0, tx: 0, ty: 1 };
+            }
+            d -= rightH;
+
+            if (d < cornerLen) {
+                const a = (d / cornerLen) * (Math.PI * 0.5);
+                const ca = Math.cos(a), sa = Math.sin(a);
+                return { px: x0 + w - clampedR + clampedR * ca, py: y0 + h - clampedR + clampedR * sa, nx: ca, ny: sa, tx: -sa, ty: ca };
+            }
+            d -= cornerLen;
+
+            if (d < bottomW) {
+                return { px: x0 + w - clampedR - d, py: y0 + h, nx: 0, ny: 1, tx: -1, ty: 0 };
+            }
+            d -= bottomW;
+
+            if (d < cornerLen) {
+                const a = (d / cornerLen) * (Math.PI * 0.5) + Math.PI * 0.5;
+                const ca = Math.cos(a), sa = Math.sin(a);
+                return { px: x0 + clampedR + clampedR * ca, py: y0 + h - clampedR + clampedR * sa, nx: ca, ny: sa, tx: -sa, ty: ca };
+            }
+            d -= cornerLen;
+
+            if (d < leftH) {
+                return { px: x0, py: y0 + h - clampedR - d, nx: -1, ny: 0, tx: 0, ty: -1 };
+            }
+            d -= leftH;
+
+            const a = (d / cornerLen) * (Math.PI * 0.5) + Math.PI;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            return { px: x0 + clampedR + clampedR * ca, py: y0 + clampedR + clampedR * sa, nx: ca, ny: sa, tx: -sa, ty: ca };
+        }
+
+        function rebuildPerimeterLUT() {
+            const clampedR = Math.min(config.borderRadius, frameRect.w * 0.5, frameRect.h * 0.5);
+            const totalPerimeter = 2 * (frameRect.w + frameRect.h - 4 * clampedR) + 2 * Math.PI * clampedR;
+
+            for (let i = 0; i < LUT_SIZE; i++) {
+                const dist = (i / LUT_SIZE) * totalPerimeter;
+                const pt = computePerimeterPointRaw(dist, frameRect.w, frameRect.h, clampedR, frameRect.x, frameRect.y);
+                const idx = i * 6;
+                perimeterLUT[idx]     = pt.px;
+                perimeterLUT[idx + 1] = pt.py;
+                perimeterLUT[idx + 2] = pt.nx;
+                perimeterLUT[idx + 3] = pt.ny;
+                perimeterLUT[idx + 4] = pt.tx;
+                perimeterLUT[idx + 5] = pt.ty;
+            }
+        }
+
+        // --- Ray Trail Envelope Function (v3.0 Core Mathematical Model) ---
+        // Given a normalized perimeter coordinate [0..1] and current rotation phase,
+        // returns an intensity [0..1] representing the comet head (1.0) and smoothly tapering tail (down to 0.0),
+        // leaving a proportional empty gap between rays so they NEVER touch.
+        const RAY_DUTY_CYCLE = 0.72; // 72% of each sector is the glowing beam + fading tail, 28% is clean empty space
+
+        function getRayTrailIntensity(normPos, headPhase, rayCount) {
+            if (rayCount <= 0) return 1.0; // Full 360 continuous mode
+
+            // Transform position into ray-sector local space [0..1]
+            // The head of each ray moves forward in the direction of +headPhase
+            const rel = (((headPhase - normPos) * rayCount) % 1.0 + 1.0) % 1.0;
+
+            // rel === 0 is the leading edge of the ray.
+            // If rel > RAY_DUTY_CYCLE, this point is in the empty gap between rays!
+            if (rel > RAY_DUTY_CYCLE) return 0.0;
+
+            const u = rel / RAY_DUTY_CYCLE; // 0.0 at front tip -> 1.0 at end of fading tail
+
+            // Rounded incandescent front cap (first 5% of the ray rises smoothly from 0 to 1)
+            if (u < 0.05) {
+                const cap = u / 0.05;
+                return Math.sin(cap * Math.PI * 0.5);
+            }
+
+            // Smooth comet tail fade-out from 1.0 down to 0.0
+            const tailProgress = (u - 0.05) / 0.95;
+            const fade = 1.0 - tailProgress;
+            return fade * Math.sqrt(fade); // Power curve 1.5 gives a long luminous body and soft vanishing tip
+        }
+
+        // Cache the static 360 LED Neon Border (Used when rayCount === 0)
+        function updateBorderCache() {
+            if (width <= 0 || height <= 0) return;
+            borderCacheCtx.clearRect(0, 0, width, height);
+            const palette = colorPalettes[config.preset];
+
+            if (config.glowIntensity > 0) {
+                borderCacheCtx.save();
+                borderCacheCtx.shadowBlur = config.glowIntensity * 1.8;
+                borderCacheCtx.shadowColor = palette.glow;
+                borderCacheCtx.beginPath();
+                borderCacheCtx.roundRect(frameRect.x, frameRect.y, frameRect.w, frameRect.h, config.borderRadius);
+                borderCacheCtx.strokeStyle = palette.outerLed;
+                borderCacheCtx.lineWidth = config.ledThickness + config.flameThickness * 0.35;
+                borderCacheCtx.globalAlpha = Math.min(0.45, config.glowIntensity / 45);
+                borderCacheCtx.stroke();
+                borderCacheCtx.restore();
+            }
+
+            if (config.showInnerBorder) {
+                borderCacheCtx.save();
+                borderCacheCtx.globalCompositeOperation = 'source-over';
+
+                borderCacheCtx.shadowBlur = config.glowIntensity * 1.6;
+                borderCacheCtx.shadowColor = palette.glow;
+                borderCacheCtx.beginPath();
+                borderCacheCtx.roundRect(frameRect.x, frameRect.y, frameRect.w, frameRect.h, config.borderRadius);
+                borderCacheCtx.strokeStyle = palette.outerLed;
+                borderCacheCtx.lineWidth = config.ledThickness + 4;
+                borderCacheCtx.stroke();
+
+                borderCacheCtx.shadowBlur = config.glowIntensity * 0.7;
+                borderCacheCtx.beginPath();
+                borderCacheCtx.roundRect(frameRect.x, frameRect.y, frameRect.w, frameRect.h, config.borderRadius);
+                borderCacheCtx.strokeStyle = palette.innerLed;
+                borderCacheCtx.lineWidth = config.ledThickness;
+                borderCacheCtx.stroke();
+
+                borderCacheCtx.shadowBlur = 4;
+                borderCacheCtx.shadowColor = '#ffffff';
+                borderCacheCtx.beginPath();
+                borderCacheCtx.roundRect(frameRect.x, frameRect.y, frameRect.w, frameRect.h, config.borderRadius);
+                borderCacheCtx.strokeStyle = palette.core;
+                borderCacheCtx.lineWidth = Math.max(2, config.ledThickness * 0.4);
+                borderCacheCtx.stroke();
+
+                borderCacheCtx.restore();
+            }
+
+            borderCacheDirty = false;
+        }
+
+        // --- Dynamic Rotating Neon Beams Renderer (Seamless Continuous Tapered Ribbon - Zero Segment Joints!) ---
+        // Builds a single continuous variable-width polygon ribbon per thermal layer along the perimeter LUT.
+        // Because each layer is filled in ONE unified pass without overlapping round caps, there are ZERO internal rings or joints!
+        const RIBBON_STEPS = 110;
+        const ribbonLeftX = new Float32Array(RIBBON_STEPS + 1);
+        const ribbonLeftY = new Float32Array(RIBBON_STEPS + 1);
+        const ribbonRightX = new Float32Array(RIBBON_STEPS + 1);
+        const ribbonRightY = new Float32Array(RIBBON_STEPS + 1);
+
+        function drawContinuousTaperedRayLayer(ctx, headPos, rayArcLen, baseHalfWidth, powerExp, startOffsetRatio, endLimitRatio) {
+            const effectiveStart = headPos - rayArcLen * startOffsetRatio;
+            const effectiveArc = rayArcLen * (endLimitRatio - startOffsetRatio);
+            if (effectiveArc <= 0.001 || baseHalfWidth <= 0.1) return;
+
+            for (let s = 0; s <= RIBBON_STEPS; s++) {
+                const u = s / RIBBON_STEPS; // 0.0 at front tip -> 1.0 at vanishing tail tip
+
+                // Smooth continuous envelope: rounded leading nose (first 4%) + seamless tapering comet tail
+                let env;
+                if (u < 0.04) {
+                    const nose = u / 0.04;
+                    env = Math.sqrt(1.0 - (1.0 - nose) * (1.0 - nose)); // Circular smooth nose cap
+                } else {
+                    const tail = 1.0 - (u - 0.04) / 0.96;
+                    env = Math.pow(Math.max(0, tail), powerExp);
+                }
+
+                const halfW = baseHalfWidth * env;
+
+                // Continuous linear interpolation on the perimeter LUT so corners & straights are sub-pixel smooth
+                const norm = ((effectiveStart - u * effectiveArc) % 1.0 + 1.0) % 1.0;
+                const exactIdx = norm * LUT_SIZE;
+                const idx0 = (exactIdx | 0) % LUT_SIZE;
+                const idx1 = (idx0 + 1) % LUT_SIZE;
+                const frac = exactIdx - (exactIdx | 0);
+
+                const b0 = idx0 * 6;
+                const b1 = idx1 * 6;
+
+                const px = perimeterLUT[b0]     + (perimeterLUT[b1]     - perimeterLUT[b0])     * frac;
+                const py = perimeterLUT[b0 + 1] + (perimeterLUT[b1 + 1] - perimeterLUT[b0 + 1]) * frac;
+                let nx   = perimeterLUT[b0 + 2] + (perimeterLUT[b1 + 2] - perimeterLUT[b0 + 2]) * frac;
+                let ny   = perimeterLUT[b0 + 3] + (perimeterLUT[b1 + 3] - perimeterLUT[b0 + 3]) * frac;
+
+                // Normalize interpolated normal vector around rounded corners
+                const nLen = Math.hypot(nx, ny) || 1.0;
+                nx /= nLen;
+                ny /= nLen;
+
+                ribbonLeftX[s]  = px + nx * halfW;
+                ribbonLeftY[s]  = py + ny * halfW;
+                ribbonRightX[s] = px - nx * halfW;
+                ribbonRightY[s] = py - ny * halfW;
+            }
+
+            ctx.moveTo(ribbonLeftX[0], ribbonLeftY[0]);
+            for (let s = 1; s <= RIBBON_STEPS; s++) {
+                ctx.lineTo(ribbonLeftX[s], ribbonLeftY[s]);
+            }
+            for (let s = RIBBON_STEPS; s >= 0; s--) {
+                ctx.lineTo(ribbonRightX[s], ribbonRightY[s]);
+            }
+            ctx.closePath();
+        }
+
+        function renderRotatingNeonBeams(ctx, palette, headPhase) {
+            const rayCount = config.rayCount;
+            const rayArcLen = RAY_DUTY_CYCLE / rayCount; // Fraction of perimeter covered by one ray
+
+            ctx.save();
+
+            // 1. Continuous Ambient Thermal Glow Passes (3 smooth concentric aura ribbons = zero segment circles!)
+            if (config.glowIntensity > 0) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = palette.glow;
+                const baseAlpha = Math.min(0.26, config.glowIntensity / 95);
+
+                // Wide outer thermal aura
+                ctx.globalAlpha = baseAlpha * 0.55;
+                ctx.beginPath();
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, (config.ledThickness * 0.5) + config.glowIntensity * 0.95, 1.35, 0.0, 1.0);
+                }
+                ctx.fill();
+
+                // Medium thermal halo
+                ctx.globalAlpha = baseAlpha * 0.85;
+                ctx.beginPath();
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, (config.ledThickness * 0.5) + config.glowIntensity * 0.52, 1.25, 0.0, 0.96);
+                }
+                ctx.fill();
+
+                // Tight intense core bloom
+                ctx.globalAlpha = Math.min(0.45, baseAlpha * 1.3);
+                ctx.beginPath();
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, (config.ledThickness * 0.5) + config.glowIntensity * 0.22, 1.15, 0.0, 0.92);
+                }
+                ctx.fill();
+            }
+
+            if (config.showInnerBorder) {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1.0;
+
+                // 2. Outer Colored Neon Tube (Single continuous tapered shape from head to tail)
+                ctx.fillStyle = palette.outerLed;
+                ctx.beginPath();
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, (config.ledThickness + 5) * 0.5, 1.10, 0.0, 1.0);
+                }
+                ctx.fill();
+
+                // 3. Inner Colored Plasma Tube
+                ctx.fillStyle = palette.innerLed;
+                ctx.beginPath();
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, config.ledThickness * 0.5, 1.25, 0.003, 0.92);
+                }
+                ctx.fill();
+
+                // 4. Incandescent White-Hot Laser Filament Core
+                ctx.fillStyle = palette.core;
+                ctx.beginPath();
+                const coreHalfW = Math.max(1.2, config.ledThickness * 0.26);
+                for (let r = 0; r < rayCount; r++) {
+                    drawContinuousTaperedRayLayer(ctx, headPhase + (r / rayCount), rayArcLen, coreHalfW, 1.45, 0.006, 0.78);
+                }
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function calculateFrameRect() {
+            const safeMargin = Math.max(config.flameThickness * 1.35 + config.glowIntensity, 24);
+            const availW = Math.max(80, width - safeMargin * 2);
+            const availH = Math.max(80, height - safeMargin * 2);
+
+            let w, h;
+
+            if (config.aspectRatio === 'free') {
+                w = availW * (config.scale / 0.96);
+                h = availH * (config.scale / 0.96);
+                w = Math.min(availW, w);
+                h = Math.min(availH, h);
+            } else {
+                let ratio = 16 / 9;
+                if (config.aspectRatio === '4:3') ratio = 4 / 3;
+                if (config.aspectRatio === '1:1') ratio = 1;
+                if (config.aspectRatio === '9:16') ratio = 9 / 16;
+
+                const maxW = Math.min(availW, width * config.scale);
+                const maxH = Math.min(availH, height * config.scale);
+
+                w = maxW;
+                h = w / ratio;
+
+                if (h > maxH) {
+                    h = maxH;
+                    w = h * ratio;
+                }
+            }
+
+            const x = (width - w) * 0.5;
+            const y = (height - h) * 0.5;
+
+            frameRect = { x, y, w, h };
+
+            webcamPreview.style.width = `${w}px`;
+            webcamPreview.style.height = `${h}px`;
+            webcamPreview.style.borderRadius = `${config.borderRadius}px`;
+
+            rebuildPerimeterLUT();
+            borderCacheDirty = true;
+        }
+
+        // --- Flat TypedArrays for Flame Streams (Zero GC Pressure) ---
+        let streamCount = 0;
+        let streamBasePos = new Float32Array(0);
+        let streamSeed = new Float32Array(0);
+        let streamBaseWidth = new Float32Array(0);
+
+        let curPx = new Float32Array(0);
+        let curPy = new Float32Array(0);
+        let curNx = new Float32Array(0);
+        let curNy = new Float32Array(0);
+        let curTx = new Float32Array(0);
+        let curTy = new Float32Array(0);
+        let curLen = new Float32Array(0);
+        let curFlow = new Float32Array(0);
+        let curWidth = new Float32Array(0);
+        let curVisible = new Uint8Array(0);
+
+        function initFlames() {
+            const perimeterApprox = (frameRect.w + frameRect.h) * 2;
+            const densityFactors = [0.20, 0.32, 0.44]; // Baja, Media, Alta
+            const factor = densityFactors[config.densityMultiplier - 1] || 0.32;
+            
+            streamCount = Math.min(1300, Math.max(200, Math.floor(perimeterApprox * factor)));
+
+            streamBasePos = new Float32Array(streamCount);
+            streamSeed = new Float32Array(streamCount);
+            streamBaseWidth = new Float32Array(streamCount);
+
+            curPx = new Float32Array(streamCount);
+            curPy = new Float32Array(streamCount);
+            curNx = new Float32Array(streamCount);
+            curNy = new Float32Array(streamCount);
+            curTx = new Float32Array(streamCount);
+            curTy = new Float32Array(streamCount);
+            curLen = new Float32Array(streamCount);
+            curFlow = new Float32Array(streamCount);
+            curWidth = new Float32Array(streamCount);
+            curVisible = new Uint8Array(streamCount);
+
+            for (let i = 0; i < streamCount; i++) {
+                streamBasePos[i] = (i / streamCount) + (Math.random() * 0.002);
+                streamSeed[i] = Math.random() * 1000;
+                streamBaseWidth[i] = 7 + Math.random() * 13;
+            }
+        }
+
+        function resizeCanvas() {
+            width = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 800);
+            height = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 600);
+            canvas.width = width;
+            canvas.height = height;
+            borderCacheCanvas.width = width;
+            borderCacheCanvas.height = height;
+            calculateFrameRect();
+            initFlames();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- Batched Multi-Layer Thermal Flame Renderer ---
+        function renderFlameLayer(ctx, fillStyle, lenScale, widthScale, flowScale) {
+            ctx.fillStyle = fillStyle;
+            ctx.beginPath();
+
+            for (let i = 0; i < streamCount; i++) {
+                // Skip particles that fall in the empty gap between rotating rays!
+                if (curVisible[i] === 0) continue;
+
+                const px = curPx[i];
+                const py = curPy[i];
+                const nx = curNx[i];
+                const ny = curNy[i];
+                const tx = curTx[i];
+                const ty = curTy[i];
+
+                const flameLen = curLen[i] * lenScale;
+                const flowOffset = curFlow[i] * flowScale;
+                const w = curWidth[i] * widthScale;
+
+                const tipX = px + (nx * flameLen) + (tx * flowOffset);
+                const tipY = py + (ny * flameLen) + (ty * flowOffset);
+
+                const cp1X = px + (nx * flameLen * 0.5) + (tx * flowOffset * 0.6);
+                const cp1Y = py + (ny * flameLen * 0.5) + (ty * flowOffset * 0.6);
+
+                ctx.moveTo(px - (tx * w), py - (ty * w));
+                ctx.quadraticCurveTo(cp1X, cp1Y, tipX, tipY);
+                ctx.quadraticCurveTo(cp1X + (tx * w * 0.4), cp1Y + (ty * w * 0.4), px + (tx * w), py + (ty * w));
+            }
+
+            ctx.fill();
+        }
+
+        // --- Main Animation Render Loop ---
+        let time = 0;
+        let lastFpsTime = performance.now();
+        let frameCount = 0;
+
+        function animate(now) {
+            if (width <= 1 || height <= 1 || borderCacheCanvas.width === 0 || borderCacheCanvas.height === 0) {
+                resizeCanvas();
+            }
+
+            // FPS Monitor
+            frameCount++;
+            if (now - lastFpsTime >= 500) {
+                const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+                fpsCounter.textContent = `${fps} FPS`;
+                frameCount = 0;
+                lastFpsTime = now;
+            }
+
+            ctx.clearRect(0, 0, width, height);
+
+            time += 0.015 * config.speed;
+            const palette = colorPalettes[config.preset];
+
+            // Rotation phase of the rays around the perimeter
+            const headPhase = (time * 0.11) % 1.0;
+            const flameTravelOffset = time * 0.08;
+            const timeTurb = time * 1.4;
+            const timeTang = time * 1.8;
+
+            // STEP 1: Render Base Neon Frame or Rotating Neon Beams
+            if (config.rayCount === 0) {
+                // Full 360° continuous mode uses the ultra-fast static offscreen cache
+                if (borderCacheDirty) updateBorderCache();
+                if (borderCacheCanvas.width > 0 && borderCacheCanvas.height > 0) {
+                    ctx.globalCompositeOperation = 'source-over';
+                    ctx.drawImage(borderCacheCanvas, 0, 0);
+                }
+            } else {
+                // Rotating Beams mode (1 to 5 rays with vanishing tails)
+                renderRotatingNeonBeams(ctx, palette, headPhase);
+            }
+
+            // STEP 2: Render Volumetric Fire Plumes (If Flames Toggle is ON)
+            if (config.showFlames) {
+                for (let i = 0; i < streamCount; i++) {
+                    const normPos = (streamBasePos[i] + flameTravelOffset) % 1.0;
+
+                    // Modulate each flame tongue by the rotating ray envelope!
+                    const rayIntensity = getRayTrailIntensity(normPos, headPhase, config.rayCount);
+
+                    if (rayIntensity <= 0.03) {
+                        curVisible[i] = 0;
+                        continue;
+                    }
+                    curVisible[i] = 1;
+
+                    const lutIdx = ((normPos * LUT_SIZE) | 0) * 6;
+                    const px = perimeterLUT[lutIdx];
+                    const py = perimeterLUT[lutIdx + 1];
+
+                    curPx[i] = px;
+                    curPy[i] = py;
+                    curNx[i] = perimeterLUT[lutIdx + 2];
+                    curNy[i] = perimeterLUT[lutIdx + 3];
+                    curTx[i] = perimeterLUT[lutIdx + 4];
+                    curTy[i] = perimeterLUT[lutIdx + 5];
+
+                    const seed = streamSeed[i];
+                    const nTurbulence = FastSimplex.fbm2(px * 0.008 + seed, py * 0.008 + timeTurb);
+                    const nTangential = FastSimplex.noise2D(px * 0.012 + seed, timeTang);
+
+                    // Flame height and width naturally taper down along the ray's fading tail!
+                    curLen[i] = config.flameThickness * (0.6 + 0.75 * (nTurbulence + 0.5)) * rayIntensity;
+                    // Flames lick slightly backward along the trail for a realistic motion-swept fire effect
+                    curFlow[i] = (nTangential * 12 - (config.rayCount > 0 ? 8 : 0)) * (0.4 + 0.6 * rayIntensity);
+                    curWidth[i] = streamBaseWidth[i] * (0.8 + 0.4 * nTurbulence) * (0.35 + 0.65 * rayIntensity);
+                }
+
+                ctx.globalCompositeOperation = 'lighter';
+
+                // 4 Batched Thermal Passes
+                renderFlameLayer(ctx, palette.layerOuter, 1.15, 1.15, 1.05);
+                renderFlameLayer(ctx, palette.layerMid,   0.85, 0.82, 0.90);
+                renderFlameLayer(ctx, palette.layerInner, 0.55, 0.55, 0.70);
+                renderFlameLayer(ctx, palette.layerCore,  0.26, 0.32, 0.40);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- UI Interactions & Bindings ---
+        const toggleUiBtn = document.getElementById('toggleUiBtn');
+        const obsBadge = document.getElementById('obsBadge');
+        const flameThicknessControlGroup = document.getElementById('flameThicknessControlGroup');
+        const densityControlGroup = document.getElementById('densityControlGroup');
+
+        function setUiVisibility(visible) {
+            config.uiVisible = visible;
+            if (visible) {
+                controlPanel.classList.remove('-translate-x-full', 'opacity-0', 'pointer-events-none');
+                controlPanel.classList.add('translate-x-0', 'opacity-100');
+                webcamPreview.classList.remove('opacity-0');
+                toggleUiBtn.classList.remove('opacity-0', 'pointer-events-none');
+                if (obsBadge) obsBadge.classList.remove('opacity-0', 'pointer-events-none');
+                if (config.bgPreview) bodyBg.classList.add('checker-bg');
+            } else {
+                controlPanel.classList.add('-translate-x-full', 'opacity-0', 'pointer-events-none');
+                controlPanel.classList.remove('translate-x-0', 'opacity-100');
+                webcamPreview.classList.add('opacity-0');
+                toggleUiBtn.classList.add('opacity-0', 'pointer-events-none');
+                if (obsBadge) obsBadge.classList.add('opacity-0', 'pointer-events-none');
+                bodyBg.classList.remove('checker-bg');
+            }
+        }
+
+        function updateFlameControlsState() {
+            if (config.showFlames) {
+                flameThicknessControlGroup.classList.remove('opacity-40', 'pointer-events-none');
+                densityControlGroup.classList.remove('opacity-40', 'pointer-events-none');
+            } else {
+                flameThicknessControlGroup.classList.add('opacity-40', 'pointer-events-none');
+                densityControlGroup.classList.add('opacity-40', 'pointer-events-none');
+            }
+        }
+
+        function syncControlsWithConfig() {
+            // Highlight active color preset
+            document.querySelectorAll('.preset-btn').forEach(b => {
+                if (b.getAttribute('data-preset') === config.preset) {
+                    b.classList.add('ring-2', 'ring-indigo-500');
+                } else {
+                    b.classList.remove('ring-2', 'ring-indigo-500');
+                }
+            });
+
+            // Highlight active ray count (1..5 or 0=Full)
+            document.querySelectorAll('.ray-btn').forEach(b => {
+                if (parseInt(b.getAttribute('data-rays')) === config.rayCount) {
+                    b.classList.add('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.remove('text-slate-400');
+                } else {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.add('text-slate-400');
+                }
+            });
+            const rayBadge = document.getElementById('rayCountBadge');
+            if (rayBadge) {
+                rayBadge.textContent = config.rayCount === 0 ? 'Marco 360°' : (config.rayCount === 1 ? '1 Rayo' : `${config.rayCount} Rayos`);
+            }
+
+            // Highlight active aspect ratio
+            document.querySelectorAll('.aspect-btn').forEach(b => {
+                if (b.getAttribute('data-aspect') === config.aspectRatio) {
+                    b.classList.add('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.remove('text-slate-400');
+                } else {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.add('text-slate-400');
+                }
+            });
+
+            // Sync Sliders & Labels
+            const scalePct = Math.round(config.scale * 100);
+            document.getElementById('scaleSlider').value = scalePct;
+            document.getElementById('scaleVal').textContent = `${scalePct}%`;
+
+            document.getElementById('ledThicknessSlider').value = config.ledThickness;
+            document.getElementById('ledThicknessVal').textContent = `${config.ledThickness}px`;
+
+            document.getElementById('thicknessSlider').value = config.flameThickness;
+            document.getElementById('thicknessVal').textContent = `${config.flameThickness}px`;
+
+            document.getElementById('radiusSlider').value = config.borderRadius;
+            document.getElementById('radiusVal').textContent = `${config.borderRadius}px`;
+
+            document.getElementById('speedSlider').value = config.speed;
+            document.getElementById('speedVal').textContent = `${config.speed.toFixed(1)}x`;
+
+            document.getElementById('densitySlider').value = config.densityMultiplier;
+            const densityLabels = ['Baja', 'Media', 'Alta'];
+            document.getElementById('densityVal').textContent = densityLabels[config.densityMultiplier - 1] || 'Media';
+
+            document.getElementById('glowSlider').value = config.glowIntensity;
+            document.getElementById('glowVal').textContent = config.glowIntensity === 0 ? 'Desactivado' : (config.glowIntensity > 20 ? 'Alto' : 'Normal');
+
+            document.getElementById('flamesToggle').checked = config.showFlames;
+            document.getElementById('innerBorderToggle').checked = config.showInnerBorder;
+            document.getElementById('bgPreviewToggle').checked = config.bgPreview;
+
+            updateFlameControlsState();
+        }
+
+        toggleUiBtn.addEventListener('click', () => {
+            setUiVisibility(!config.uiVisible);
+        });
+
+        document.getElementById('hideUiModeBtn').addEventListener('click', () => {
+            setUiVisibility(false);
+        });
+
+        // Copy parameterized OBS Overlay URL
+        document.getElementById('copyUrlBtn').addEventListener('click', () => {
+            const btnText = document.getElementById('copyUrlBtnText');
+            const urlPreviewBox = document.getElementById('urlPreviewBox');
+            const generatedUrlInput = document.getElementById('generatedUrlInput');
+            const obsReadyUrl = generateObsUrl();
+
+            generatedUrlInput.value = obsReadyUrl;
+            urlPreviewBox.classList.remove('hidden');
+
+            try {
+                const dummy = document.createElement('input');
+                document.body.appendChild(dummy);
+                dummy.value = obsReadyUrl;
+                dummy.select();
+                document.execCommand('copy');
+                document.body.removeChild(dummy);
+                
+                btnText.textContent = "¡Link v3.0 Copiado (Solo Marco)!";
+                setTimeout(() => { btnText.textContent = "Copiar Link para OBS (Solo Marco)"; }, 2500);
+            } catch (err) {
+                btnText.textContent = "Selecciona el link abajo";
+            }
+        });
+
+        // Download Standalone HTML pre-configured for OBS Local File mode
+        document.getElementById('downloadObsFileBtn').addEventListener('click', () => {
+            const currentDoc = document.documentElement.outerHTML;
+            const injectedScript = `<script>window.__OBS_PRESET_CONFIG__ = ${JSON.stringify({
+                preset: config.preset,
+                rayCount: config.rayCount,
+                showFlames: config.showFlames,
+                showInnerBorder: config.showInnerBorder,
+                aspectRatio: config.aspectRatio,
+                scale: config.scale,
+                flameThickness: config.flameThickness,
+                ledThickness: config.ledThickness,
+                borderRadius: config.borderRadius,
+                speed: config.speed,
+                densityMultiplier: config.densityMultiplier,
+                glowIntensity: config.glowIntensity,
+                uiVisible: false,
+                bgPreview: false,
+                isObsOverlayMode: true
+            })};<\/script>`;
+
+            const standaloneHtml = '<!DOCTYPE html>\n' + currentDoc.replace('<head>', '<head>\n' + injectedScript);
+            const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const modeTag = config.showFlames ? 'flamas' : 'neon';
+            a.download = `marco-obs-v3-${config.preset}-${config.rayCount}rayos-${modeTag}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'h' || e.key === 'H') {
+                setUiVisibility(!config.uiVisible);
+            }
+        });
+
+        document.getElementById('closeBadge').addEventListener('click', () => {
+            document.getElementById('obsBadge').style.display = 'none';
+        });
+
+        // Color Presets
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('ring-2', 'ring-indigo-500'));
+                const target = e.currentTarget;
+                target.classList.add('ring-2', 'ring-indigo-500');
+                config.preset = target.getAttribute('data-preset');
+                borderCacheDirty = true;
+                syncUrlQueryRealtime();
+            });
+        });
+
+        // Ray Count Selector (1..5 or 0=Full)
+        document.querySelectorAll('.ray-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.ray-btn').forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.add('text-slate-400');
+                });
+                const target = e.currentTarget;
+                target.classList.add('bg-indigo-600', 'text-white', 'shadow');
+                target.classList.remove('text-slate-400');
+                config.rayCount = parseInt(target.getAttribute('data-rays'));
+
+                const rayBadge = document.getElementById('rayCountBadge');
+                if (rayBadge) {
+                    rayBadge.textContent = config.rayCount === 0 ? 'Marco 360°' : (config.rayCount === 1 ? '1 Rayo' : `${config.rayCount} Rayos`);
+                }
+
+                borderCacheDirty = true;
+                syncUrlQueryRealtime();
+            });
+        });
+
+        // Aspect Ratio Switcher
+        document.querySelectorAll('.aspect-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.aspect-btn').forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+                    b.classList.add('text-slate-400');
+                });
+                const target = e.currentTarget;
+                target.classList.add('bg-indigo-600', 'text-white', 'shadow');
+                target.classList.remove('text-slate-400');
+                config.aspectRatio = target.getAttribute('data-aspect');
+                calculateFrameRect();
+                initFlames();
+                syncUrlQueryRealtime();
+            });
+        });
+
+        // Sliders
+        const bindSlider = (id, labelId, configKey, formatFn, needsLayoutRebuild = false, needsFlamesRebuild = false) => {
+            const slider = document.getElementById(id);
+            const label = document.getElementById(labelId);
+            slider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                config[configKey] = val;
+                label.textContent = formatFn(val);
+                if (needsLayoutRebuild) calculateFrameRect();
+                if (needsFlamesRebuild) initFlames();
+                borderCacheDirty = true;
+                syncUrlQueryRealtime();
+            });
+        };
+
+        bindSlider('scaleSlider', 'scaleVal', 'scale', v => { config.scale = v / 100; return `${v}%`; }, true, true);
+        bindSlider('ledThicknessSlider', 'ledThicknessVal', 'ledThickness', v => `${v}px`, false, false);
+        bindSlider('thicknessSlider', 'thicknessVal', 'flameThickness', v => `${v}px`, true, false);
+        bindSlider('radiusSlider', 'radiusVal', 'borderRadius', v => `${v}px`, true, false);
+        bindSlider('speedSlider', 'speedVal', 'speed', v => `${v.toFixed(1)}x`, false, false);
+        bindSlider('glowSlider', 'glowVal', 'glowIntensity', v => v === 0 ? 'Desactivado' : (v > 20 ? 'Alto' : 'Normal'), true, false);
+        
+        document.getElementById('densitySlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            config.densityMultiplier = val;
+            const labels = ['Baja', 'Media', 'Alta'];
+            document.getElementById('densityVal').textContent = labels[val - 1];
+            initFlames();
+            syncUrlQueryRealtime();
+        });
+
+        // Toggles
+        document.getElementById('flamesToggle').addEventListener('change', (e) => {
+            config.showFlames = e.target.checked;
+            // Ensure at least one visual layer stays active so the user doesn't end up with an invisible screen
+            if (!config.showFlames && !config.showInnerBorder) {
+                config.showInnerBorder = true;
+                document.getElementById('innerBorderToggle').checked = true;
+            }
+            updateFlameControlsState();
+            borderCacheDirty = true;
+            syncUrlQueryRealtime();
+        });
+
+        document.getElementById('innerBorderToggle').addEventListener('change', (e) => {
+            config.showInnerBorder = e.target.checked;
+            if (!config.showInnerBorder && !config.showFlames) {
+                config.showFlames = true;
+                document.getElementById('flamesToggle').checked = true;
+                updateFlameControlsState();
+            }
+            borderCacheDirty = true;
+            syncUrlQueryRealtime();
+        });
+
+        document.getElementById('bgPreviewToggle').addEventListener('change', (e) => {
+            config.bgPreview = e.target.checked;
+            if (config.bgPreview && config.uiVisible) {
+                bodyBg.classList.add('checker-bg');
+            } else {
+                bodyBg.classList.remove('checker-bg');
+            }
+        });
+
+        // Initialize App
+        window.onload = () => {
+            if (window.__OBS_PRESET_CONFIG__) {
+                Object.assign(config, window.__OBS_PRESET_CONFIG__);
+            }
+            loadConfigFromUrl();
+            syncControlsWithConfig();
+            setUiVisibility(config.uiVisible);
+            resizeCanvas();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
